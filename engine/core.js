@@ -557,7 +557,7 @@
     const ms = window.__AGY_METRICS_STATE__ || (window.__AGY_METRICS_STATE__ = { glassBg: '', beforeClip: '', holeClip: '' });
     const pxMatch = String(blurStr !== undefined ? blurStr : '3px').match(/(\d+(?:\.\d+)?)/);
     const blurVal = pxMatch ? parseFloat(pxMatch[1]) : 3;
-    if (!wpUrl || !(blurVal > 0)) {
+    if (!wpUrl || !(blurVal > 0) || !window.__AGY_USE_BAKED_GLASS__) {
       window.__AGY_BLUR_GEN__ = (window.__AGY_BLUR_GEN__ || 0) + 1;
       ms.glassBg = '';
       flushMetricsStyle();
@@ -750,7 +750,7 @@
     }
   }
 
-  function syncVideoAndRevealLayer(st, mainTheme, wpImageUrl, wpVideoUrl, isVideoMode, overlayRgb, overlayAlpha, bgPosition, blurStr) {
+  function syncVideoAndRevealLayer(st, mainTheme, wpImageUrl, wpVideoUrl, isVideoMode, overlayRgb, overlayAlpha, bgPosition) {
     const shell = findActiveShell();
     if (!shell) return;
 
@@ -827,27 +827,7 @@
           videoEl.style.opacity = '0';
           if (scrimEl) scrimEl.style.opacity = '0';
           videoEl.setAttribute('data-src', wpVideoUrl);
-          videoEl.onloadeddata = () => {
-            markVideoReady();
-            if (!wpImageUrl || Boolean(st.customVideo)) {
-              try {
-                const c = document.createElement('canvas');
-                c.width = 480;
-                c.height = Math.max(240, Math.round(480 * ((videoEl.videoHeight || 1080) / Math.max(1, videoEl.videoWidth || 1920))));
-                const gctx = c.getContext('2d');
-                if (gctx) {
-                  gctx.drawImage(videoEl, 0, 0, c.width, c.height);
-                  const frameUrl = c.toDataURL('image/webp', 0.82);
-                  c.width = 0;
-                  c.height = 0;
-                  syncPrebakedGlass(frameUrl, overlayRgb, overlayAlpha, mainTheme.headerBg || '', blurStr);
-                } else {
-                  c.width = 0;
-                  c.height = 0;
-                }
-              } catch (e) {}
-            }
-          };
+          videoEl.onloadeddata = markVideoReady;
           videoEl.onplaying = markVideoReady;
           videoEl.onerror = () => {
             const fallbackVid = resolveMediaUrl(mainTheme.wallpaperVideo || '');
@@ -1499,7 +1479,7 @@
     if (useUnifiedGlass && typeof hookShellMetrics === 'function') {
       hookShellMetrics(true);
     }
-    syncVideoAndRevealLayer(st, mainTheme, wpUrl, wpVideoUrl, isVideoMode, overlayRgb, overlayAlpha, bgPosition, effectiveBlur);
+    syncVideoAndRevealLayer(st, mainTheme, wpUrl, wpVideoUrl, isVideoMode, overlayRgb, overlayAlpha, bgPosition);
 
     const sidePanelCss = st.wpEnabled ? `
       /* Frosted pre-baked glass + dark/light reading scrim for right-side Artifact / Text / Diff split panels */
